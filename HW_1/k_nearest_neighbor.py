@@ -129,6 +129,7 @@ class KNearestNeighbor:
         squared_train = np.sum(self.X_train ** 2, axis=1)
         mixed = 2 * X @ self.X_train.T
         dists = np.sqrt(squared_x + squared_train - mixed)
+
         # *****END OF YOUR CODE (DO NOT DELETE/MODIFY THIS LINE)*****
         return dists
 
