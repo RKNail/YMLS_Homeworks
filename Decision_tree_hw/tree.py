@@ -54,6 +54,7 @@ def entropy(y):
     """
     # YOUR CODE HERE
     p = np.bincount(y) / len(y)
+    p = p[p > 0]
     return -p @ np.log2(p).T
 
 
@@ -69,7 +70,7 @@ def variance(y):
     """
     # YOUR CODE HERE
     mean_y = np.mean(y)
-    return np.sum(y - mean_y)**2 / len(y)
+    return np.sum((y - mean_y)**2) / len(y)
 
 
 def mad_median(y):
@@ -307,7 +308,7 @@ class DecisionTree(BaseEstimator):
         # YOUR CODE HERE
         node = Node(value=self._leaf_value(y), n_samples=len(y))
         if (self.max_depth is not None and depth >= self.max_depth) or len(y) < self.min_samples_split or np.all(y == y[0]):
-            return Node
+            return node
         div = best_split(X, y, self._criterion, self._candidate_features())
         if div is None:
             return node
@@ -339,7 +340,7 @@ class DecisionTree(BaseEstimator):
         """
         # YOUR CODE HERE
         node = self.root_
-        while not node.is_leaf():
+        while not node.is_leaf:
             if x[node.feature] <= node.threshold:
                 node = node.left
             else:
@@ -475,7 +476,7 @@ class TreeClassifier(ClassifierMixin, DecisionTree):
             of class k in y, and 0.0 for a class that is absent from y.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        return np.bincount(y, minlength=self.n_classes_) / len(y)
 
     def predict_proba(self, X):
         """Class probabilities: the class shares in the leaf of every row.
@@ -488,7 +489,8 @@ class TreeClassifier(ClassifierMixin, DecisionTree):
             X[i] lands, so its columns follow the order of self.classes_.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        x = self._check_X(X)
+        return np.array([self._leaf_for(i).value for i in x])
 
     def predict(self, X):
         """Class labels.
@@ -502,7 +504,8 @@ class TreeClassifier(ClassifierMixin, DecisionTree):
             first of them in classes_, as np.argmax does.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        probs = self.predict_proba(X)
+        return self.classes_[np.argmax(probs, axis=1)]
 
 
 class TreeRegressor(RegressorMixin, DecisionTree):
@@ -550,7 +553,10 @@ class TreeRegressor(RegressorMixin, DecisionTree):
             absolute error on the rows of the node.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        if self.criterion == "variance":
+            return np.mean(y)
+
+        return np.median(y)
 
     def predict(self, X):
         """Predicted targets.
@@ -563,4 +569,5 @@ class TreeRegressor(RegressorMixin, DecisionTree):
             lands.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        x = self._check_X(X)
+        return np.array([self._leaf_for(row).value for row in x])
