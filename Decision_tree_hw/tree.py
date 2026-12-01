@@ -38,7 +38,8 @@ def gini(y):
         labels are equal.
     """
     # YOUR CODE HERE
-    return 1 - np.sum(y**2)
+    p = np.bincount(y) / len(y)
+    return 1 - np.sum(p ** 2)
 
 
 def entropy(y):
@@ -52,7 +53,8 @@ def entropy(y):
         equal. A class that is absent from y adds nothing, so log2(0) must never enter the sum.
     """
     # YOUR CODE HERE
-    return -y @ np.log2(y).T
+    p = np.bincount(y) / len(y)
+    return -p @ np.log2(p).T
 
 
 def variance(y):
@@ -108,9 +110,8 @@ def split(X, y, feature, threshold):
         the right part likewise, and n_left + n_right = n. A part may be empty.
     """
     # YOUR CODE HERE
-    idx1 = np.argwhere(X[:, feature] <= threshold)
-    idx2 = np.argwhere(X[:, feature] > threshold)
-    return X[idx1], y[idx1], X[idx2], y[idx2]
+    mask = X[:, feature] <= threshold
+    return X[mask], y[mask], X[~mask], y[~mask]
 
 
 def information_gain(y, y_left, y_right, criterion):
@@ -127,7 +128,7 @@ def information_gain(y, y_left, y_right, criterion):
         float: criterion(y) - (n_left * criterion(y_left) + n_right * criterion(y_right)) / n.
     """
     # YOUR CODE HERE
-
+    return criterion(y) - (len(y_left) * criterion(y_left) + len(y_right) * criterion(y_right)) / len(y)
 
 
 # ---------------------------------------------------------------- 3. the best question (2 points)
@@ -163,8 +164,27 @@ def best_split(X, y, criterion, feature_indices=None):
     y_sorted[:i] and y_sorted[i:].
     """
     # YOUR CODE HERE
-    raise NotImplementedError
+    if feature_indices is None:
+        feature_indices = np.arange(X.shape[1])
+    best = None
+    best_gain = -float("inf")
+    for feature in feature_indices:
+        args = np.argsort(X[:, feature])
+        y_sorted = y[args]
+        value = X[args, feature]
 
+        for i in range(1, len(value)):
+            if value[i - 1] == value[i]:
+                continue
+
+            threshold = (value[i - 1] + value[i]) / 2
+
+            gain = information_gain(y, y_sorted[:i], y_sorted[i:], criterion)
+            if gain > best_gain:
+                best_gain = gain
+                best = (feature, threshold, gain)
+
+    return best
 
 # ---------------------------------------------------------------- the tree
 
@@ -285,7 +305,22 @@ class DecisionTree(BaseEstimator):
         at depth + 1, and store the question and both children in the node.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        node = Node(value=self._leaf_value(y), n_samples=len(y))
+        if (self.max_depth is not None and depth >= self.max_depth) or len(y) < self.min_samples_split or np.all(y == y[0]):
+            return Node
+        div = best_split(X, y, self._criterion, self._candidate_features())
+        if div is None:
+            return node
+
+        feature, threshold, _ = div
+        node.feature = feature
+        node.threshold = threshold
+
+        left_x, left_y, right_x, right_y = split(X, y, feature, threshold)
+        node.left = self._grow(left_x, left_y, depth + 1)
+        node.right = self._grow(right_x, right_y, depth + 1)
+
+        return node
 
     def _leaf_value(self, y):
         raise NotImplementedError("TreeClassifier and TreeRegressor define _leaf_value")
@@ -303,8 +338,14 @@ class DecisionTree(BaseEstimator):
             x[node.feature] <= node.threshold and to node.right otherwise.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        node = self.root_
+        while not node.is_leaf():
+            if x[node.feature] <= node.threshold:
+                node = node.left
+            else:
+                node = node.right
 
+        return node
     # ------------------------------------------------------------ helpers, written for you
 
     def _encode_target(self, y):
