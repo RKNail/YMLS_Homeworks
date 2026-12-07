@@ -149,7 +149,7 @@ def kmeans_plus_plus(X, n_clusters, rng):
     """
     # YOUR CODE HERE
     centroids = np.zeros((n_clusters, X.shape[1]))
-    centroids[0] = rng.integers(X.shape[0])
+    centroids[0] = X[rng.integers(X.shape[0])]
     D2 = squared_distances(X, centroids[:1])[:, 0]
     for i in range(1, n_clusters):
         if D2.sum() == 0:
@@ -243,7 +243,7 @@ class KMeans(ClusterMixin, TransformerMixin, BaseEstimator):
         while i < self.max_iter:
             i += 1
             labels, sq_dist = assign_clusters(X, centroids)
-            new_centers = update_centers(X, labels, n, sq_dist)
+            new_centers = update_centers(X, labels, self.n_clusters, sq_dist)
             shift = np.sum((new_centers - centroids) ** 2)
             centroids = new_centers
 
@@ -282,7 +282,7 @@ class KMeans(ClusterMixin, TransformerMixin, BaseEstimator):
             centroids, labels, inertia, n_iter = result
             if inertia < best:
                 best = inertia
-                self.cluster_centers_ = centers
+                self.cluster_centers_ = centroids
                 self.labels_ = labels
                 self.inertia_ = float(inertia)
                 self.n_iter_ = int(n_iter)
@@ -387,8 +387,9 @@ def power_iteration(A, n_iter, tol, rng):
             break
 
         w /= norm
+        diff = np.linalg.norm(w - v)
         v = w
-        if np.linalg.norm(w - v) < tol:
+        if diff < tol:
             break
 
     eigenvalue = v @ A @ v
@@ -471,9 +472,9 @@ class PCA(TransformerMixin, BaseEstimator):
         """
         # YOUR CODE HERE
         U, S, Vt = np.linalg.svd(X_centered, full_matrices=False)
-        self.components_ = flip_signs(Vt[:, :n_components])
+        self.components_ = flip_signs(Vt[:n_components, :])
         self.explained_variance_ = S[:n_components] ** 2 / (X_centered.shape[0] - 1)
-        var = np.sum(S) ** 2 / (X_centered.shape[0] - 1)
+        var = np.sum(S ** 2) / (X_centered.shape[0] - 1)
         self.explained_variance_ratio_ = self.explained_variance_ / var
 
         self.singular_values_ = S[:n_components]
