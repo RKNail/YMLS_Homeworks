@@ -378,8 +378,21 @@ def power_iteration(A, n_iter, tol, rng):
     Use only products of A with vectors here: no np.linalg.eig, eigh or svd.
     """
     # YOUR CODE HERE
-    raise NotImplementedError
+    v = rng.normal(size=len(A))
+    v /= np.linalg.norm(v)
+    for i in range(n_iter):
+        w = A @ v
+        norm = np.linalg.norm(w)
+        if norm == 0:
+            break
 
+        w /= norm
+        v = w
+        if np.linalg.norm(w - v) < tol:
+            break
+
+    eigenvalue = v @ A @ v
+    return float(eigenvalue), v
 
 # ---------------------------------------------------------------- PCA
 
@@ -457,7 +470,13 @@ class PCA(TransformerMixin, BaseEstimator):
             n_components: int, the number of components k.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        U, S, Vt = np.linalg.svd(X_centered, full_matrices=False)
+        self.components_ = flip_signs(Vt[:, :n_components])
+        self.explained_variance_ = S[:n_components] ** 2 / (X_centered.shape[0] - 1)
+        var = np.sum(S) ** 2 / (X_centered.shape[0] - 1)
+        self.explained_variance_ratio_ = self.explained_variance_ / var
+
+        self.singular_values_ = S[:n_components]
 
     def _fit_power(self, X_centered, n_components):
         """The same attributes as _fit_svd, found with power iteration and deflation.
@@ -475,7 +494,21 @@ class PCA(TransformerMixin, BaseEstimator):
             n_components: int, the number of components k.
         """
         # YOUR CODE HERE
-        raise NotImplementedError
+        n = X_centered.shape[0]
+        C = X_centered.T @ X_centered / (n - 1)
+        var = np.trace(C)
+        rng = np.random.default_rng(self.random_state)
+        lam, vs = np.empty(n_components), np.empty((n_components, X_centered.shape[1]))
+        for i in range(n_components):
+            val, vec = power_iteration(C, self.n_iter, self.tol, rng)
+            lam[i] = val
+            vs[i] = vec
+            C -= val * np.outer(vec, vec)
+
+        self.components_ = flip_signs(vs)
+        self.explained_variance_ = lam
+        self.singular_values_ = np.sqrt(lam * (n - 1))
+        self.explained_variance_ratio_ = self.explained_variance_ / var
 
     def transform(self, X):
         """The coordinates of the rows of X along the components.
@@ -488,7 +521,7 @@ class PCA(TransformerMixin, BaseEstimator):
         """
         X = self._check_fitted_input(X, self.mean_.shape[0])
         # YOUR CODE HERE
-        raise NotImplementedError
+        return (X - self.mean_) @ self.components_.T
 
     def inverse_transform(self, Z):
         """Rows back in the original space from their coordinates.
@@ -503,7 +536,7 @@ class PCA(TransformerMixin, BaseEstimator):
         """
         Z = self._check_fitted_input(Z, self.n_components_)
         # YOUR CODE HERE
-        raise NotImplementedError
+        return Z @ self.components_ + self.mean_
 
     def _check_fitted_input(self, X, n_columns):
         if getattr(self, "components_", None) is None:
